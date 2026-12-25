@@ -1,0 +1,5 @@
+// Lingmo OS: skip pointlessly reinstalling packages whose installed and
+// candidate version strings are identical (e.g. a rebuilt .deb that kept its
+// version number but changed content). Real upgrades, downgrades, dependency
+// fixes and explicit "apt install --reinstall" are unaffected.
+APT::Get::Skip-Same-Version-Reinstall "true";
