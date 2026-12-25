@@ -1,0 +1,64 @@
+#!/bin/sh
+set -e
+
+TESTDIR="$(readlink -f "$(dirname "$0")")"
+. "$TESTDIR/framework"
+
+setupenvironment
+configarchitecture 'i386'
+
+# A package installed with the exact same version string as the repository
+# candidate, but with a different content hash (SHA256) and size. This mirrors
+# a rebuilt .deb that kept its version number: APT splits it into two distinct
+# Version objects and would otherwise report it as upgradable and reinstall it.
+# The Lingmo "skip same version reinstall" option must suppress this while
+# leaving real upgrades and explicit --reinstall untouched.
+
+VERSION='1.1.1+lingmo5u2'
+SHA_A='aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
+SHA_B='bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
+
+# Repository candidate carries a non-zero SHA256 and Size.
+insertpackage 'unstable' 'foo' 'i386' "$VERSION" "SHA256: $SHA_A
+Size: 42"
+
+# Installed record carries a *different* SHA256 and Size, so the two Version
+# objects split in the cache.
+insertinstalledpackage 'foo' 'i386' "$VERSION"
+sed -i "s/^Version: $VERSION$/Version: $VERSION\nSHA256: $SHA_B\nSize: 99/" rootdir/var/lib/dpkg/status
+
+setupaptarchive
+
+# 1) Upstream (default) behaviour: same-version but different-content package
+#    is reported as upgradable.
+testsuccess apt list --upgradable -o APT::Get::Skip-Same-Version-Reinstall=false > rootdir/tmp/list-default.out
+testsuccess grep -q "foo/unstable $VERSION i386 \[upgradable from: $VERSION\]" rootdir/tmp/list-default.out
+
+# A plain upgrade would reinstall foo in this situation.
+testsuccess aptget upgrade -s -o APT::Get::Skip-Same-Version-Reinstall=false > rootdir/tmp/upgrade-default.out
+testsuccess grep -q 'foo' rootdir/tmp/upgrade-default.out
+
+# 2) With the Lingmo option enabled, the same-version package is no longer
+#    reported as upgradable and is not scheduled for install.
+testsuccess apt list --upgradable -o APT::Get::Skip-Same-Version-Reinstall=true > rootdir/tmp/list-enabled.out
+msgtest 'same-version package is not reported as upgradable' 'with option enabled'
+if grep -q 'foo' rootdir/tmp/list-enabled.out; then
+	msgfail
+else
+	msgpass
+fi
+
+testsuccess aptget upgrade -s -o APT::Get::Skip-Same-Version-Reinstall=true > rootdir/tmp/upgrade-enabled.out
+testsuccess grep -q '0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded' rootdir/tmp/upgrade-enabled.out
+
+# 3) A genuinely newer version is still upgraded when the option is enabled.
+insertpackage 'unstable' 'foo' 'i386' '1.1.2+lingmo5u2' "SHA256: $SHA_A
+Size: 42"
+setupaptarchive --no-update
+testsuccess aptget update -qq
+testsuccess apt list --upgradable -o APT::Get::Skip-Same-Version-Reinstall=true > rootdir/tmp/list-newer.out
+testsuccess grep -q 'foo/unstable 1.1.2+lingmo5u2 i386 \[upgradable from: 1.1.1+lingmo5u2\]' rootdir/tmp/list-newer.out
+
+# 4) Explicit --reinstall is still honoured when the option is enabled.
+testsuccess aptget install --reinstall foo -s -o APT::Get::Skip-Same-Version-Reinstall=true > rootdir/tmp/reinstall.out
+testsuccess grep -q 'reinstall' rootdir/tmp/reinstall.out

@@ -2192,6 +2192,13 @@ void pkgDepCache::StateCache::Update(PkgIterator Pkg,pkgCache &Cache)
    // Figure out if its up or down or equal
    if (Pkg->CurrentVer == 0 || Pkg->VersionList == 0 || CandidateVer == 0)
       Status = 2;
+   else if (_config->FindB("APT::Get::Skip-Same-Version-Reinstall", false) &&
+            strcmp(Ver.VerStr(), Pkg.CurrentVer().VerStr()) == 0)
+      // Lingmo OS: treat equal version strings as "same version" even when the
+      // two Version objects differ (e.g. a rebuilt .deb with identical version
+      // but different SHA256/Size). This avoids pointless "upgradable" notices
+      // and reinstalls without touching the Debian version comparison itself.
+      Status = 0;
    else
       Status = Ver.CompareVer(Pkg.CurrentVer());
 }

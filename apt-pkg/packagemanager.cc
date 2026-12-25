@@ -972,6 +972,14 @@ bool pkgPackageManager::SmartUnPack(PkgIterator Pkg, bool const Immediate, int c
 
    List->Flag(Pkg,pkgOrderList::UnPacked,pkgOrderList::States);
 
+   // Lingmo OS: when the config option is enabled, treat equal version strings
+   // as "same version" so that a rebuilt .deb with identical version (but
+   // differing SHA256/Size) is not pointlessly unpacked again. This does not
+   // affect the explicit --reinstall path (ReInstall flag).
+   bool const skipSameVer = _config->FindB("APT::Get::Skip-Same-Version-Reinstall", false);
+   bool const sameVerStr = skipSameVer && Pkg->CurrentVer != 0 &&
+      strcmp(instVer.VerStr(), Pkg.CurrentVer().VerStr()) == 0;
+
    if (Immediate == true && (instVer->MultiArch & pkgCache::Version::Same) == pkgCache::Version::Same)
    {
       /* Do lockstep M-A:same unpacking in two phases:
@@ -980,7 +988,7 @@ bool pkgPackageManager::SmartUnPack(PkgIterator Pkg, bool const Immediate, int c
 	 their older non-M-A enabled packages are replaced by newer versions */
       bool const installed = Pkg->CurrentVer != 0;
       if (installed == true &&
-	  (instVer != Pkg.CurrentVer() ||
+	  ((instVer != Pkg.CurrentVer() && !sameVerStr) ||
 	   ((Cache[Pkg].iFlags & pkgDepCache::ReInstall) == pkgDepCache::ReInstall)) &&
 	  Install(Pkg,FileNames[Pkg->ID]) == false)
 	 return false;
@@ -988,7 +996,9 @@ bool pkgPackageManager::SmartUnPack(PkgIterator Pkg, bool const Immediate, int c
 	   P.end() == false; P = Pkg.Group().NextPkg(P))
       {
 	 if (P->CurrentVer == 0 || P == Pkg || List->IsFlag(P,pkgOrderList::UnPacked) == true ||
-	     Cache[P].InstallVer == 0 || (P.CurrentVer() == Cache[P].InstallVer &&
+	     Cache[P].InstallVer == 0 ||
+	     ((P.CurrentVer() == Cache[P].InstallVer ||
+	       (skipSameVer && strcmp(P.CurrentVer().VerStr(), Cache[P].InstVerIter(Cache).VerStr()) == 0)) &&
 	      (Cache[Pkg].iFlags & pkgDepCache::ReInstall) != pkgDepCache::ReInstall))
 	    continue;
 	 if (SmartUnPack(P, false, Depth + 1) == false)
@@ -1001,7 +1011,9 @@ bool pkgPackageManager::SmartUnPack(PkgIterator Pkg, bool const Immediate, int c
       {
 	 if (P->CurrentVer != 0 || P == Pkg || List->IsFlag(P,pkgOrderList::UnPacked) == true ||
 	     List->IsFlag(P,pkgOrderList::Configured) == true ||
-	     Cache[P].InstallVer == 0 || (P.CurrentVer() == Cache[P].InstallVer &&
+	     Cache[P].InstallVer == 0 ||
+	     ((P.CurrentVer() == Cache[P].InstallVer ||
+	       (skipSameVer && strcmp(P.CurrentVer().VerStr(), Cache[P].InstVerIter(Cache).VerStr()) == 0)) &&
 	      (Cache[Pkg].iFlags & pkgDepCache::ReInstall) != pkgDepCache::ReInstall))
 	    continue;
 	 if (SmartUnPack(P, false, Depth + 1) == false)
@@ -1009,7 +1021,7 @@ bool pkgPackageManager::SmartUnPack(PkgIterator Pkg, bool const Immediate, int c
       }
    }
    // packages which are already unpacked don't need to be unpacked again
-   else if ((instVer != Pkg.CurrentVer() ||
+   else if (((instVer != Pkg.CurrentVer() && !sameVerStr) ||
 	     ((Cache[Pkg].iFlags & pkgDepCache::ReInstall) == pkgDepCache::ReInstall)) &&
 	    Install(Pkg,FileNames[Pkg->ID]) == false)
       return false;
