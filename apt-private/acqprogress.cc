@@ -75,7 +75,11 @@ void AcqTextStatus::IMSHit(pkgAcquire::ItemDesc &Itm)
    clearLastLine();
 
    // TRANSLATOR: Very short word to be displayed before unchanged files in 'apt-get update'
+   if (_config->FindB("Apt::Color", false) == true)
+      out << APT::Configuration::color("Blue");
    ioprintf(out, _("Hit:%lu %s"), Itm.Owner->ID, Itm.Description.c_str());
+   if (_config->FindB("Apt::Color", false) == true)
+      out << APT::Configuration::color("Neutral");
    out << std::endl;
    Update = true;
 }
@@ -97,7 +101,11 @@ void AcqTextStatus::Fetch(pkgAcquire::ItemDesc &Itm)
 
    // TRANSLATOR: Very short word to be displayed for files processed in 'apt-get update'
    // Potentially replaced later by "Hit:", "Ign:" or "Err:" if something (bad) happens
+   if (_config->FindB("Apt::Color", false) == true)
+      out << APT::Configuration::color("Green");
    ioprintf(out, _("Get:%lu %s"), Itm.Owner->ID, Itm.Description.c_str());
+   if (_config->FindB("Apt::Color", false) == true)
+      out << APT::Configuration::color("Neutral");
    if (Itm.Owner->FileSize != 0)
       out << " [" << SizeToStr(Itm.Owner->FileSize) << "B]";
    out << std::endl;
@@ -128,7 +136,11 @@ void AcqTextStatus::Fail(pkgAcquire::ItemDesc &Itm)
    {
       // TRANSLATOR: Very short word to be displayed for files in 'apt-get update'
       // which failed to download, but the error is ignored (compare "Err:")
+      if (_config->FindB("Apt::Color", false) == true)
+	 out << APT::Configuration::color("Yellow");
       ioprintf(out, _("Ign:%lu %s"), Itm.Owner->ID, Itm.Description.c_str());
+      if (_config->FindB("Apt::Color", false) == true)
+	 out << APT::Configuration::color("Neutral");
       if (not Itm.Owner->ErrorText.empty())
       {
 	 if (_config->FindB("Acquire::Progress::Ignore::ShowErrorText", false))
@@ -149,7 +161,11 @@ void AcqTextStatus::Fail(pkgAcquire::ItemDesc &Itm)
    {
       // TRANSLATOR: Very short word to be displayed for files in 'apt-get update'
       // which failed to download and the error is critical (compare "Ign:")
+      if (_config->FindB("Apt::Color", false) == true)
+	 out << APT::Configuration::color("Red");
       ioprintf(out, _("Err:%lu %s"), Itm.Owner->ID, Itm.Description.c_str());
+      if (_config->FindB("Apt::Color", false) == true)
+	 out << APT::Configuration::color("Neutral");
       ShowErrorText = true;
    }
 
@@ -243,7 +259,16 @@ bool AcqTextStatus::Pulse(pkgAcquire *Owner)
 	 if (I->CurrentItem->Owner->ActiveSubprocess.empty() == false)
 	    S << " " << I->CurrentItem->Owner->ActiveSubprocess;
 
-	 enum {Long = 0,Medium,Short} Mode = Medium;
+	 // Adapt the amount of detail to the available screen width: narrow
+	 // terminals only show the percent, wide terminals show exact bytes,
+	 // everything in between keeps the medium human-readable size.
+	 enum {Long = 0, Medium, Short} Mode;
+	 if (ScreenWidth < 60)
+	    Mode = Short;
+	 else if (ScreenWidth >= 100)
+	    Mode = Long;
+	 else
+	    Mode = Medium;
 	 // Add the current progress
 	 if (Mode == Long)
 	    S << " " << std::to_string(I->CurrentItem->CurrentSize);
