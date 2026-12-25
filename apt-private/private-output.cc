@@ -1008,13 +1008,13 @@ bool YnPrompt(char const * const Question, bool const Default, bool const ShowGl
       //             e.g. "Do you want to continue? [Y/n] "
       //             The user has to answer with an input matching the
       //             YESEXPR/NOEXPR defined in your l10n.
-      c2o << " " << _("[Y/n]") << " " << std::flush;
+      c2o << " " << (_config->FindB("Apt::Color", false) ? color("Green", _("[Y/n]")) : _("[Y/n]")) << " " << std::flush;
    else
       // TRANSLATOR: Yes/No question help-text: defaulting to N[o]
       //             e.g. "Should this file be removed? [y/N] "
       //             The user has to answer with an input matching the
       //             YESEXPR/NOEXPR defined in your l10n.
-      c2o << " " << _("[y/N]") << " " << std::flush;
+      c2o << " " << (_config->FindB("Apt::Color", false) ? color("Red", _("[y/N]")) : _("[y/N]")) << " " << std::flush;
 
    if (language != NULL)
    {

@@ -216,10 +216,16 @@ void AcqTextStatus::Stop()
       return;
 
    if (FetchedBytes != 0 && _error->PendingError() == false)
+   {
+      if (_config->FindB("Apt::Color", false) == true)
+	 out << APT::Configuration::color("Green");
       ioprintf(out,_("Fetched %sB in %s (%sB/s)\n"),
 	       SizeToStr(FetchedBytes).c_str(),
 	       TimeToStr(ElapsedTime).c_str(),
 	       SizeToStr(CurrentCPS).c_str());
+      if (_config->FindB("Apt::Color", false) == true)
+	 out << APT::Configuration::color("Neutral");
+   }
 }
 									/*}}}*/
 // AcqTextStatus::Pulse - Regular event pulse				/*{{{*/
