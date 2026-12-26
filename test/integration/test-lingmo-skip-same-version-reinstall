@@ -50,6 +50,15 @@ fi
 
 testsuccess aptget upgrade -s -o APT::Get::Skip-Same-Version-Reinstall=true > rootdir/tmp/upgrade-enabled.out
 testsuccess grep -q '0 upgraded, 0 newly installed, 0 to remove and 0 not upgraded' rootdir/tmp/upgrade-enabled.out
+# Regression: MarkInstall must not schedule the same-version package for a
+# configure (which dpkg would reject with "already installed and configured").
+# Both Install and Conf lines must be absent when the option is enabled.
+msgtest 'same-version package is not scheduled for install/configure' 'with option enabled'
+if grep -qE '^(Inst|Conf) foo ' rootdir/tmp/upgrade-enabled.out; then
+	msgfail
+else
+	msgpass
+fi
 
 # 3) A genuinely newer version is still upgraded when the option is enabled.
 insertpackage 'unstable' 'foo' 'i386' '1.1.2+lingmo5u2' "SHA256: $SHA_A

@@ -1232,7 +1232,10 @@ bool pkgDepCache::MarkInstall_StateChange(pkgCache::PkgIterator const &Pkg, bool
        if(P.Status == 2)
 	 P.Flags |= pkgCache::Flag::Auto;
      }
-   if (P.CandidateVer == (pkgCache::Version *)Pkg.CurrentVer())
+   if (P.CandidateVer == (pkgCache::Version *)Pkg.CurrentVer() ||
+       (_config->FindB("APT::Get::Skip-Same-Version-Reinstall", false) &&
+	Pkg.CurrentVer() != 0 &&
+	strcmp(P.CandidateVerIter(*this).VerStr(), Pkg.CurrentVer().VerStr()) == 0))
       P.Mode = pkgDepCache::ModeKeep;
 
    AddStates(Pkg);
@@ -1661,7 +1664,17 @@ bool pkgDepCache::MarkInstall(PkgIterator const &Pkg, bool AutoInst,
    // Check that it is not already marked for install and that it can be installed
    if (not P.Protect() && not P.InstPolicyBroken() && not P.InstBroken())
    {
-      if (P.CandidateVer == Pkg.CurrentVer())
+      // Lingmo OS: treat equal version strings as "same version" even when the
+      // candidate and current Version objects differ (e.g. a rebuilt .deb that
+      // kept its version number but changed content). Otherwise the pointer
+      // comparison below mistakes them for an upgrade and schedules a pointless
+      // reinstall/configure, which dpkg then rejects with "already installed
+      // and configured".
+      bool const sameVerStr =
+	 _config->FindB("APT::Get::Skip-Same-Version-Reinstall", false) &&
+	 Pkg.CurrentVer() != 0 &&
+	 strcmp(P.CandidateVerIter(*this).VerStr(), Pkg.CurrentVer().VerStr()) == 0;
+      if (P.CandidateVer == Pkg.CurrentVer() || sameVerStr)
       {
 	 if (P.InstallVer == 0)
 	    return MarkKeep(Pkg, false, FromUser, Depth + 1);
